@@ -295,15 +295,32 @@
     font-family: 'JetBrains Mono', monospace;
     font-size: .72rem;
   }
+
+  /* ---- language switcher ---- */
+  .lang-switch { display: flex; justify-content: center; gap: 4px; width: fit-content; margin: 0 auto 22px; padding: 4px;
+    background: var(--card); border-radius: 100px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  .lang-btn { font-family: 'Outfit', sans-serif; font-size: .85rem; font-weight: 700; letter-spacing: .06em; min-width: 46px;
+    padding: 7px 13px; border: none; border-radius: 100px; background: transparent; color: var(--purple); cursor: pointer;
+    transition: background .2s, color .2s; }
+  .lang-btn:hover:not(.active) { background: var(--purple-light); }
+  .lang-btn.active { background: var(--purple); color: #fff; cursor: default; }
+  .lang-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .q-card.active.no-anim, .feedback.show.no-anim { animation: none; }
 </style>
 </head>
 <body>
 
 <div class="wrapper">
+  <div class="lang-switch" role="group" aria-label="Język / Language / Idioma / Sprache">
+    <button type="button" class="lang-btn" data-lang="pl" lang="pl" title="Polski" aria-label="Polski">PL</button>
+    <button type="button" class="lang-btn" data-lang="en" lang="en" title="English" aria-label="English">EN</button>
+    <button type="button" class="lang-btn" data-lang="es" lang="es" title="Español" aria-label="Español">ES</button>
+    <button type="button" class="lang-btn" data-lang="de" lang="de" title="Deutsch" aria-label="Deutsch">DE</button>
+  </div>
   <div class="header">
-    <div class="pill">Giganci Programowania</div>
-    <h1>Quiz: <span>Vibe kodujemy Platformera</span></h1>
-    <p>Sprawdź, ile zapamiętałeś z dzisiejszej lekcji! (C# + Raylib)</p>
+    <div class="pill" id="tPill">Giganci Programowania</div>
+    <h1 id="tTitle">Quiz: <span>Vibe kodujemy Platformera</span></h1>
+    <p id="tSub">Sprawdź, ile zapamiętałeś z dzisiejszej lekcji! (C# + Raylib)</p>
   </div>
 
   <div class="progress-row">
@@ -331,160 +348,605 @@
         <div class="score-text" id="scoreText">0%</div>
       </div>
     </div>
-    <button class="restart-btn" onclick="restart()">Spróbuj ponownie</button>
+    <button class="restart-btn" id="tRestart" onclick="restart()">Spróbuj ponownie</button>
   </div>
 
   <div class="kbd-hint" id="kbdHint">Skrót: <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> wybierają odpowiedź, <kbd>Enter</kbd> przechodzi dalej</div>
 </div>
 
 <script>
-var DATA = [
-  {
-    q: "Jaki jest prawidłowy cykl pracy z Antigravity przy każdym kroku lekcji?",
-    opts: [
-      "Przetestuj → opisz → wygeneruj → iteruj",
-      "Zaplanuj → napisz prompt → wygeneruj → przetestuj → popraw → przeanalizuj z AI",
-      "Wygeneruj → przetestuj → skopiuj → zapytaj chatbota",
-      "Zapytaj chatbota → opisz → wygeneruj → przetestuj"
-    ],
-    ans: 1,
-    info: "Cykl zaczyna się od zaplanowania, czego potrzebujemy, a kończy analizą wygenerowanego kodu z chatbotem \u2013 dzięki temu uczniowie rozumieją, co robi kod."
+var I18N = {
+  "pl": {
+    "ui": {
+      "title": "Quiz - Vibe kodujemy Platformera (C#)",
+      "pill": "Giganci Programowania",
+      "h1": "Quiz: <span>Vibe kodujemy Platformera</span>",
+      "sub": "Sprawdź, ile zapamiętałeś z dzisiejszej lekcji! (C# + Raylib)",
+      "qNum": "Pytanie {n} z {total}",
+      "next": "Następne pytanie →",
+      "restart": "Spróbuj ponownie",
+      "hint": "Skrót: <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> wybierają odpowiedź, <kbd>Enter</kbd> przechodzi dalej",
+      "ok": "Brawo!",
+      "nok": "Nie tym razem.",
+      "r90t": "Mistrzostwo!",
+      "r90s": "Antigravity nie ma przed tobą tajemnic!",
+      "r60t": "Dobra robota!",
+      "r60s": "Jeszcze kilka iteracji i będzie perfekcyjnie.",
+      "r0t": "Warto powtórzyć!",
+      "r0s": "Przejrzyj konspekt i spróbuj ponownie."
+    },
+    "questions": [
+      {
+        "q": "Jaki jest prawidłowy cykl pracy z Antigravity przy każdym kroku lekcji?",
+        "opts": [
+          "Przetestuj → opisz → wygeneruj → iteruj",
+          "Zaplanuj → napisz prompt → wygeneruj → przetestuj → popraw → przeanalizuj z AI",
+          "Wygeneruj → przetestuj → skopiuj → zapytaj chatbota",
+          "Zapytaj chatbota → opisz → wygeneruj → przetestuj"
+        ],
+        "info": "Cykl zaczyna się od zaplanowania, czego potrzebujemy, a kończy analizą wygenerowanego kodu z chatbotem – dzięki temu uczniowie rozumieją, co robi kod."
+      },
+      {
+        "q": "Po co tworzymy plik z regułami w folderze .agents/rules/ przed rozpoczęciem kodowania?",
+        "opts": [
+          "Bo bez niego Antigravity nie może uruchomić projektu",
+          "Bo reguły zastępują dokumentację i komentarze w kodzie",
+          "Bo reguła jest „darmowym kontekstem” – agent czyta ją automatycznie i nie trzeba powtarzać tych informacji w każdym prompcie",
+          "Bo reguły są wymagane przez kompilator C#"
+        ],
+        "info": "Workspace Rules to plik Markdown, który agent odczytuje automatycznie przy każdej rozmowie. Dzięki temu nie trzeba w każdym prompcie powtarzać architektury, palety kolorów ani konwencji."
+      },
+      {
+        "q": "Co oznacza zielony piksel (#00FF00) na pikselowej mapie poziomu?",
+        "opts": [
+          "Platforma / podłoże",
+          "Punkt startu gracza",
+          "Przedmiot do zebrania",
+          "Ruchoma przeszkoda"
+        ],
+        "info": "Zielony to platforma lub podłoże – podstawowy element, po którym gracz chodzi i skacze."
+      },
+      {
+        "q": "Na czym polega idea pikselowej mapy poziomu?",
+        "opts": [
+          "Mapa jest generowana losowo przy każdym uruchomieniu gry",
+          "Mapa opisuje poziom za pomocą tekstu w pliku JSON",
+          "Mapa to duży obrazek wyświetlany bezpośrednio jako tło gry",
+          "Każdy piksel małego obrazka odpowiada kafelkowi na ekranie, a jego kolor określa typ elementu gry"
+        ],
+        "info": "Mały obrazek PNG służy jako „przepis” na poziom – program odczytuje kolor każdego piksela i tworzy odpowiedni element gry w odpowiednim miejscu."
+      },
+      {
+        "q": "Co uczniowie powinni zrobić zaraz po tym, jak Antigravity wygeneruje nowy fragment kodu?",
+        "opts": [
+          "Użyć chatbota w Antigravity, żeby zapytać o wyjaśnienie działania kodu",
+          "Od razu pisać następny prompt",
+          "Skopiować kod do osobnego pliku",
+          "Usunąć komentarze z kodu"
+        ],
+        "info": "Rozmowa z chatbotem o wygenerowanym kodzie to kluczowy moment nauki – dzięki temu uczniowie rozumieją, co robi kod, a nie tylko go kopiują."
+      },
+      {
+        "q": "Dlaczego prompt do ładowania poziomów z pikselowych map może być krótki?",
+        "opts": [
+          "Bo Raylib automatycznie rozpoznaje pikselowe mapy",
+          "Bo agent zna paletę kolorów i architekturę z reguły workspace’owej i nie trzeba ich powtarzać",
+          "Bo C# sam parsuje pliki PNG bez dodatkowego kodu",
+          "Bo pikselowe mapy mają standardowy format zrozumiały dla każdego narzędzia AI"
+        ],
+        "info": "Dzięki regule workspace’owej agent wie, jakie kolory odpowiadają jakim elementom i jak powinny wyglądać klasy. Wystarczy napisać „załaduj poziom z PNG zgodnie z regułą”."
+      },
+      {
+        "q": "Co oznacza biały piksel (#FFFFFF) na pikselowej mapie poziomu?",
+        "opts": [
+          "Puste powietrze",
+          "Platforma",
+          "Power-up",
+          "Meta – koniec poziomu"
+        ],
+        "info": "Biały piksel to meta. Dotarcie do niej oznacza, że gracz przeszedł poziom i gra ładuje następny."
+      },
+      {
+        "q": "Dlaczego reguła workspace’owa sugeruje podział kodu na klasy (Game, Player, Level itd.)?",
+        "opts": [
+          "Bo Raylib wymaga takiej struktury",
+          "Bo Antigravity nie potrafi generować kodu bez klas",
+          "Żeby kod był uporządkowany i łatwiejszy do rozbudowy od początku",
+          "Żeby gra działała szybciej"
+        ],
+        "info": "Enkapsulacja sprawia, że każda klasa odpowiada za jedną rzecz. Gdy projekt rośnie, łatwiej znaleźć i naprawić błąd albo dodać nową funkcję."
+      },
+      {
+        "q": "Dlaczego ważne jest precyzyjne opisanie fizyki (grawitacji, kolizji) w prompcie dla Antigravity?",
+        "opts": [
+          "Bo AI nie domyśli się szczegółów mechanik i może wygenerować nieprzewidywalne zachowanie",
+          "Bo Raylib wymaga podania dokładnych wartości liczbowych przy inicjalizacji",
+          "Bo bez tego kod się nie skompiluje",
+          "Bo Antigravity ignoruje ogólnikowe opisy i zwraca pusty plik"
+        ],
+        "info": "Im precyzyjniej opiszemy oczekiwane zachowanie (np. jak gracz ląduje na platformie, a nie zacina się od boku), tym lepszy kod wygeneruje AI."
+      },
+      {
+        "q": "Dlaczego pikselowa mapa poziomu jest mała, a nie ma rozmiaru ekranu gry?",
+        "opts": [
+          "Bo duże obrazki nie działają w Raylib",
+          "Bo małą mapę łatwiej narysować i edytować, a program sam przeskaluje ją na ekran",
+          "Bo GetImageColor obsługuje tylko małe obrazki",
+          "Bo Antigravity nie potrafi wygenerować kodu dla dużych map"
+        ],
+        "info": "Uczniowie mogą projektować poziomy nawet w Paincie – rysują mały obrazek z kolorowych pikseli, a program automatycznie zamienia go na pełnowymiarowy poziom."
+      },
+      {
+        "q": "Dlaczego ważne jest, żeby gracz lądował NA platformie, a nie zacinał się w niej od boku?",
+        "opts": [
+          "Bo gra się wtedy zawiesi",
+          "Bo gracz mógłby przechodzić przez ściany",
+          "Bo blokowałoby to swobodny ruch i psuło rozgrywkę",
+          "Bo Raylib nie obsługuje kolizji bocznych"
+        ],
+        "info": "W grze platformowej gracz musi swobodnie skakać obok i nad platformami. Zacięcie od boku blokowałoby ruch i frustrowało graczy."
+      },
+      {
+        "q": "Jakiego narzędzia AI użyliśmy do wygenerowania grafik (sprite’ów) do gry?",
+        "opts": [
+          "ChatGPT",
+          "Antigravity",
+          "DALL-E",
+          "Gemini"
+        ],
+        "info": "Sprite’y wygenerowaliśmy w Gemini (generowanie obrazów), a potem podłączyliśmy je do gry za pomocą promptu w Antigravity."
+      }
+    ]
   },
-  {
-    q: "Po co tworzymy plik z regułami w folderze .agents/rules/ przed rozpoczęciem kodowania?",
-    opts: [
-      "Bo bez niego Antigravity nie może uruchomić projektu",
-      "Bo reguły zastępują dokumentację i komentarze w kodzie",
-      "Bo reguła jest \u201Edarmowym kontekstem\u201D \u2013 agent czyta ją automatycznie i nie trzeba powtarzać tych informacji w każdym prompcie",
-      "Bo reguły są wymagane przez kompilator C#"
-    ],
-    ans: 2,
-    info: "Workspace Rules to plik Markdown, który agent odczytuje automatycznie przy każdej rozmowie. Dzięki temu nie trzeba w każdym prompcie powtarzać architektury, palety kolorów ani konwencji."
+  "en": {
+    "ui": {
+      "title": "Quiz - Vibe Coding a Platformer (C#)",
+      "pill": "Coding Giants",
+      "h1": "Quiz: <span>Vibe Coding a Platformer</span>",
+      "sub": "See how much you remember from today's lesson! (C# + Raylib)",
+      "qNum": "Question {n} of {total}",
+      "next": "Next question →",
+      "restart": "Try again",
+      "hint": "Shortcuts: <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> choose an answer, <kbd>Enter</kbd> moves on",
+      "ok": "Well done!",
+      "nok": "Not this time.",
+      "r90t": "Mastery!",
+      "r90s": "Antigravity holds no secrets for you!",
+      "r60t": "Good job!",
+      "r60s": "A few more iterations and it'll be perfect.",
+      "r0t": "Worth a review!",
+      "r0s": "Go through the lesson notes and try again."
+    },
+    "questions": [
+      {
+        "q": "What is the correct workflow with Antigravity at each step of the lesson?",
+        "opts": [
+          "Test → describe → generate → iterate",
+          "Plan → write a prompt → generate → test → fix → analyze with AI",
+          "Generate → test → copy → ask the chatbot",
+          "Ask the chatbot → describe → generate → test"
+        ],
+        "info": "The cycle starts with planning what we need and ends with analyzing the generated code with the chatbot – thanks to this, students understand what the code does."
+      },
+      {
+        "q": "Why do we create a rules file in the .agents/rules/ folder before we start coding?",
+        "opts": [
+          "Because without it Antigravity can't run the project",
+          "Because rules replace documentation and comments in the code",
+          "Because a rule is “free context” – the agent reads it automatically and you don't have to repeat this information in every prompt",
+          "Because rules are required by the C# compiler"
+        ],
+        "info": "Workspace Rules is a Markdown file that the agent reads automatically in every conversation. Thanks to this, you don't have to repeat the architecture, color palette or conventions in every prompt."
+      },
+      {
+        "q": "What does a green pixel (#00FF00) mean on the pixel map of a level?",
+        "opts": [
+          "Platform / ground",
+          "Player start point",
+          "Collectible item",
+          "Moving obstacle"
+        ],
+        "info": "Green means a platform or ground – the basic element the player walks and jumps on."
+      },
+      {
+        "q": "What is the idea behind a pixel map of a level?",
+        "opts": [
+          "The map is generated randomly every time the game starts",
+          "The map describes the level with text in a JSON file",
+          "The map is a large image displayed directly as the game background",
+          "Each pixel of a small image corresponds to a tile on the screen, and its color determines the type of game element"
+        ],
+        "info": "A small PNG image serves as a “recipe” for the level – the program reads the color of each pixel and creates the matching game element in the right place."
+      },
+      {
+        "q": "What should students do right after Antigravity generates a new piece of code?",
+        "opts": [
+          "Use the chatbot in Antigravity to ask for an explanation of how the code works",
+          "Immediately write the next prompt",
+          "Copy the code into a separate file",
+          "Delete the comments from the code"
+        ],
+        "info": "Talking to the chatbot about the generated code is a key learning moment – thanks to this, students understand what the code does instead of just copying it."
+      },
+      {
+        "q": "Why can the prompt for loading levels from pixel maps be short?",
+        "opts": [
+          "Because Raylib automatically recognizes pixel maps",
+          "Because the agent knows the color palette and architecture from the workspace rule, so they don't need to be repeated",
+          "Because C# parses PNG files by itself without extra code",
+          "Because pixel maps have a standard format that every AI tool understands"
+        ],
+        "info": "Thanks to the workspace rule, the agent knows which colors correspond to which elements and what the classes should look like. It's enough to write “load the level from the PNG according to the rule”."
+      },
+      {
+        "q": "What does a white pixel (#FFFFFF) mean on the pixel map of a level?",
+        "opts": [
+          "Empty air",
+          "Platform",
+          "Power-up",
+          "Goal – end of the level"
+        ],
+        "info": "A white pixel is the goal. Reaching it means the player has completed the level and the game loads the next one."
+      },
+      {
+        "q": "Why does the workspace rule suggest splitting the code into classes (Game, Player, Level, etc.)?",
+        "opts": [
+          "Because Raylib requires this structure",
+          "Because Antigravity can't generate code without classes",
+          "So that the code is organized and easier to extend from the start",
+          "So that the game runs faster"
+        ],
+        "info": "Encapsulation means that each class is responsible for one thing. As the project grows, it's easier to find and fix a bug or add a new feature."
+      },
+      {
+        "q": "Why is it important to describe the physics (gravity, collisions) precisely in the prompt for Antigravity?",
+        "opts": [
+          "Because the AI won't guess the details of the mechanics and may generate unpredictable behavior",
+          "Because Raylib requires exact numeric values at initialization",
+          "Because without it the code won't compile",
+          "Because Antigravity ignores vague descriptions and returns an empty file"
+        ],
+        "info": "The more precisely we describe the expected behavior (e.g. how the player lands on a platform instead of getting stuck on its side), the better the code the AI will generate."
+      },
+      {
+        "q": "Why is the pixel map of a level small rather than the size of the game screen?",
+        "opts": [
+          "Because large images don't work in Raylib",
+          "Because a small map is easier to draw and edit, and the program scales it to the screen by itself",
+          "Because GetImageColor only supports small images",
+          "Because Antigravity can't generate code for large maps"
+        ],
+        "info": "Students can design levels even in Paint – they draw a small image of colored pixels, and the program automatically turns it into a full-size level."
+      },
+      {
+        "q": "Why is it important for the player to land ON the platform instead of getting stuck in its side?",
+        "opts": [
+          "Because the game would then freeze",
+          "Because the player could walk through walls",
+          "Because it would block free movement and ruin the gameplay",
+          "Because Raylib doesn't support side collisions"
+        ],
+        "info": "In a platformer, the player must be able to jump freely next to and over platforms. Getting stuck on the side would block movement and frustrate players."
+      },
+      {
+        "q": "Which AI tool did we use to generate the graphics (sprites) for the game?",
+        "opts": [
+          "ChatGPT",
+          "Antigravity",
+          "DALL-E",
+          "Gemini"
+        ],
+        "info": "We generated the sprites in Gemini (image generation) and then connected them to the game with a prompt in Antigravity."
+      }
+    ]
   },
-  {
-    q: "Co oznacza zielony piksel (#00FF00) na pikselowej mapie poziomu?",
-    opts: [
-      "Platforma / podłoże",
-      "Punkt startu gracza",
-      "Przedmiot do zebrania",
-      "Ruchoma przeszkoda"
-    ],
-    ans: 0,
-    info: "Zielony to platforma lub podłoże \u2013 podstawowy element, po którym gracz chodzi i skacze."
+  "es": {
+    "ui": {
+      "title": "Quiz - Programamos un plataformas con vibe coding (C#)",
+      "pill": "Coding Giants",
+      "h1": "Quiz: <span>Vibe coding de un plataformas</span>",
+      "sub": "¡Comprueba cuánto recuerdas de la lección de hoy! (C# + Raylib)",
+      "qNum": "Pregunta {n} de {total}",
+      "next": "Siguiente pregunta →",
+      "restart": "Intentar de nuevo",
+      "hint": "Atajos: <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> eligen la respuesta, <kbd>Enter</kbd> pasa a la siguiente",
+      "ok": "¡Bravo!",
+      "nok": "Esta vez no.",
+      "r90t": "¡Maestría!",
+      "r90s": "¡Antigravity no tiene secretos para ti!",
+      "r60t": "¡Buen trabajo!",
+      "r60s": "Unas cuantas iteraciones más y será perfecto.",
+      "r0t": "¡Conviene repasar!",
+      "r0s": "Revisa los apuntes de la lección e inténtalo de nuevo."
+    },
+    "questions": [
+      {
+        "q": "¿Cuál es el ciclo de trabajo correcto con Antigravity en cada paso de la lección?",
+        "opts": [
+          "Prueba → describe → genera → itera",
+          "Planifica → escribe un prompt → genera → prueba → corrige → analiza con la IA",
+          "Genera → prueba → copia → pregunta al chatbot",
+          "Pregunta al chatbot → describe → genera → prueba"
+        ],
+        "info": "El ciclo empieza planificando lo que necesitamos y termina analizando el código generado con el chatbot – así los alumnos entienden lo que hace el código."
+      },
+      {
+        "q": "¿Para qué creamos un archivo de reglas en la carpeta .agents/rules/ antes de empezar a programar?",
+        "opts": [
+          "Porque sin él Antigravity no puede ejecutar el proyecto",
+          "Porque las reglas sustituyen la documentación y los comentarios del código",
+          "Porque la regla es «contexto gratis» – el agente la lee automáticamente y no hace falta repetir esa información en cada prompt",
+          "Porque el compilador de C# exige las reglas"
+        ],
+        "info": "Workspace Rules es un archivo Markdown que el agente lee automáticamente en cada conversación. Gracias a ello no hace falta repetir en cada prompt la arquitectura, la paleta de colores ni las convenciones."
+      },
+      {
+        "q": "¿Qué significa un píxel verde (#00FF00) en el mapa de píxeles del nivel?",
+        "opts": [
+          "Plataforma / suelo",
+          "Punto de inicio del jugador",
+          "Objeto para recoger",
+          "Obstáculo móvil"
+        ],
+        "info": "El verde es una plataforma o el suelo – el elemento básico sobre el que el jugador camina y salta."
+      },
+      {
+        "q": "¿En qué consiste la idea del mapa de píxeles de un nivel?",
+        "opts": [
+          "El mapa se genera al azar cada vez que se inicia el juego",
+          "El mapa describe el nivel con texto en un archivo JSON",
+          "El mapa es una imagen grande que se muestra directamente como fondo del juego",
+          "Cada píxel de una imagen pequeña corresponde a una casilla en la pantalla, y su color determina el tipo de elemento del juego"
+        ],
+        "info": "Una pequeña imagen PNG sirve como «receta» del nivel – el programa lee el color de cada píxel y crea el elemento del juego correspondiente en el lugar adecuado."
+      },
+      {
+        "q": "¿Qué deberían hacer los alumnos justo después de que Antigravity genere un nuevo fragmento de código?",
+        "opts": [
+          "Usar el chatbot de Antigravity para pedir que explique cómo funciona el código",
+          "Escribir enseguida el siguiente prompt",
+          "Copiar el código a un archivo aparte",
+          "Borrar los comentarios del código"
+        ],
+        "info": "Hablar con el chatbot sobre el código generado es un momento clave del aprendizaje – así los alumnos entienden lo que hace el código y no solo lo copian."
+      },
+      {
+        "q": "¿Por qué el prompt para cargar niveles desde mapas de píxeles puede ser corto?",
+        "opts": [
+          "Porque Raylib reconoce automáticamente los mapas de píxeles",
+          "Porque el agente conoce la paleta de colores y la arquitectura gracias a la regla del workspace, y no hace falta repetirlas",
+          "Porque C# analiza solo los archivos PNG sin código adicional",
+          "Porque los mapas de píxeles tienen un formato estándar que entiende cualquier herramienta de IA"
+        ],
+        "info": "Gracias a la regla del workspace, el agente sabe qué colores corresponden a qué elementos y cómo deben ser las clases. Basta con escribir «carga el nivel desde el PNG según la regla»."
+      },
+      {
+        "q": "¿Qué significa un píxel blanco (#FFFFFF) en el mapa de píxeles del nivel?",
+        "opts": [
+          "Aire vacío",
+          "Plataforma",
+          "Power-up",
+          "Meta – final del nivel"
+        ],
+        "info": "Un píxel blanco es la meta. Llegar a ella significa que el jugador ha superado el nivel y el juego carga el siguiente."
+      },
+      {
+        "q": "¿Por qué la regla del workspace sugiere dividir el código en clases (Game, Player, Level, etc.)?",
+        "opts": [
+          "Porque Raylib exige esa estructura",
+          "Porque Antigravity no sabe generar código sin clases",
+          "Para que el código esté ordenado y sea más fácil de ampliar desde el principio",
+          "Para que el juego funcione más rápido"
+        ],
+        "info": "La encapsulación hace que cada clase se encargue de una sola cosa. Cuando el proyecto crece, es más fácil encontrar y corregir un error o añadir una nueva función."
+      },
+      {
+        "q": "¿Por qué es importante describir con precisión la física (gravedad, colisiones) en el prompt para Antigravity?",
+        "opts": [
+          "Porque la IA no adivinará los detalles de las mecánicas y puede generar un comportamiento imprevisible",
+          "Porque Raylib exige valores numéricos exactos al inicializarse",
+          "Porque sin eso el código no compila",
+          "Porque Antigravity ignora las descripciones vagas y devuelve un archivo vacío"
+        ],
+        "info": "Cuanto más precisamente describamos el comportamiento esperado (p. ej. cómo el jugador aterriza sobre una plataforma en lugar de quedarse atascado en su lateral), mejor será el código que genere la IA."
+      },
+      {
+        "q": "¿Por qué el mapa de píxeles del nivel es pequeño y no tiene el tamaño de la pantalla del juego?",
+        "opts": [
+          "Porque las imágenes grandes no funcionan en Raylib",
+          "Porque un mapa pequeño es más fácil de dibujar y editar, y el programa lo escala solo a la pantalla",
+          "Porque GetImageColor solo admite imágenes pequeñas",
+          "Porque Antigravity no sabe generar código para mapas grandes"
+        ],
+        "info": "Los alumnos pueden diseñar niveles incluso en Paint – dibujan una pequeña imagen de píxeles de colores y el programa la convierte automáticamente en un nivel a tamaño completo."
+      },
+      {
+        "q": "¿Por qué es importante que el jugador aterrice SOBRE la plataforma y no se quede atascado en su lateral?",
+        "opts": [
+          "Porque entonces el juego se colgaría",
+          "Porque el jugador podría atravesar paredes",
+          "Porque bloquearía el movimiento libre y estropearía la partida",
+          "Porque Raylib no admite colisiones laterales"
+        ],
+        "info": "En un juego de plataformas, el jugador debe poder saltar libremente junto a las plataformas y por encima de ellas. Quedarse atascado en un lateral bloquearía el movimiento y frustraría a los jugadores."
+      },
+      {
+        "q": "¿Qué herramienta de IA usamos para generar los gráficos (sprites) del juego?",
+        "opts": [
+          "ChatGPT",
+          "Antigravity",
+          "DALL-E",
+          "Gemini"
+        ],
+        "info": "Generamos los sprites en Gemini (generación de imágenes) y luego los conectamos al juego con un prompt en Antigravity."
+      }
+    ]
   },
-  {
-    q: "Na czym polega idea pikselowej mapy poziomu?",
-    opts: [
-      "Mapa jest generowana losowo przy każdym uruchomieniu gry",
-      "Mapa opisuje poziom za pomocą tekstu w pliku JSON",
-      "Mapa to duży obrazek wyświetlany bezpośrednio jako tło gry",
-      "Każdy piksel małego obrazka odpowiada kafelkowi na ekranie, a jego kolor określa typ elementu gry"
-    ],
-    ans: 3,
-    info: "Mały obrazek PNG służy jako \u201Eprzepis\u201D na poziom \u2013 program odczytuje kolor każdego piksela i tworzy odpowiedni element gry w odpowiednim miejscu."
-  },
-  {
-    q: "Co uczniowie powinni zrobić zaraz po tym, jak Antigravity wygeneruje nowy fragment kodu?",
-    opts: [
-      "Użyć chatbota w Antigravity, żeby zapytać o wyjaśnienie działania kodu",
-      "Od razu pisać następny prompt",
-      "Skopiować kod do osobnego pliku",
-      "Usunąć komentarze z kodu"
-    ],
-    ans: 0,
-    info: "Rozmowa z chatbotem o wygenerowanym kodzie to kluczowy moment nauki \u2013 dzięki temu uczniowie rozumieją, co robi kod, a nie tylko go kopiują."
-  },
-  {
-    q: "Dlaczego prompt do ładowania poziomów z pikselowych map może być krótki?",
-    opts: [
-      "Bo Raylib automatycznie rozpoznaje pikselowe mapy",
-      "Bo agent zna paletę kolorów i architekturę z reguły workspace\u2019owej i nie trzeba ich powtarzać",
-      "Bo C# sam parsuje pliki PNG bez dodatkowego kodu",
-      "Bo pikselowe mapy mają standardowy format zrozumiały dla każdego narzędzia AI"
-    ],
-    ans: 1,
-    info: "Dzięki regule workspace\u2019owej agent wie, jakie kolory odpowiadają jakim elementom i jak powinny wyglądać klasy. Wystarczy napisać \u201Ezaładuj poziom z PNG zgodnie z regułą\u201D."
-  },
-  {
-    q: "Co oznacza biały piksel (#FFFFFF) na pikselowej mapie poziomu?",
-    opts: [
-      "Puste powietrze",
-      "Platforma",
-      "Power-up",
-      "Meta \u2013 koniec poziomu"
-    ],
-    ans: 3,
-    info: "Biały piksel to meta. Dotarcie do niej oznacza, że gracz przeszedł poziom i gra ładuje następny."
-  },
-  {
-    q: "Dlaczego reguła workspace\u2019owa sugeruje podział kodu na klasy (Game, Player, Level itd.)?",
-    opts: [
-      "Bo Raylib wymaga takiej struktury",
-      "Bo Antigravity nie potrafi generować kodu bez klas",
-      "Żeby kod był uporządkowany i łatwiejszy do rozbudowy od początku",
-      "Żeby gra działała szybciej"
-    ],
-    ans: 2,
-    info: "Enkapsulacja sprawia, że każda klasa odpowiada za jedną rzecz. Gdy projekt rośnie, łatwiej znaleźć i naprawić błąd albo dodać nową funkcję."
-  },
-  {
-    q: "Dlaczego ważne jest precyzyjne opisanie fizyki (grawitacji, kolizji) w prompcie dla Antigravity?",
-    opts: [
-      "Bo AI nie domyśli się szczegółów mechanik i może wygenerować nieprzewidywalne zachowanie",
-      "Bo Raylib wymaga podania dokładnych wartości liczbowych przy inicjalizacji",
-      "Bo bez tego kod się nie skompiluje",
-      "Bo Antigravity ignoruje ogólnikowe opisy i zwraca pusty plik"
-    ],
-    ans: 0,
-    info: "Im precyzyjniej opiszemy oczekiwane zachowanie (np. jak gracz ląduje na platformie, a nie zacina się od boku), tym lepszy kod wygeneruje AI."
-  },
-  {
-    q: "Dlaczego pikselowa mapa poziomu jest mała, a nie ma rozmiaru ekranu gry?",
-    opts: [
-      "Bo duże obrazki nie działają w Raylib",
-      "Bo małą mapę łatwiej narysować i edytować, a program sam przeskaluje ją na ekran",
-      "Bo GetImageColor obsługuje tylko małe obrazki",
-      "Bo Antigravity nie potrafi wygenerować kodu dla dużych map"
-    ],
-    ans: 1,
-    info: "Uczniowie mogą projektować poziomy nawet w Paincie \u2013 rysują mały obrazek z kolorowych pikseli, a program automatycznie zamienia go na pełnowymiarowy poziom."
-  },
-  {
-    q: "Dlaczego ważne jest, żeby gracz lądował NA platformie, a nie zacinał się w niej od boku?",
-    opts: [
-      "Bo gra się wtedy zawiesi",
-      "Bo gracz mógłby przechodzić przez ściany",
-      "Bo blokowałoby to swobodny ruch i psuło rozgrywkę",
-      "Bo Raylib nie obsługuje kolizji bocznych"
-    ],
-    ans: 2,
-    info: "W grze platformowej gracz musi swobodnie skakać obok i nad platformami. Zacięcie od boku blokowałoby ruch i frustrowało graczy."
-  },
-  {
-    q: "Jakiego narzędzia AI użyliśmy do wygenerowania grafik (sprite\u2019ów) do gry?",
-    opts: [
-      "ChatGPT",
-      "Antigravity",
-      "DALL-E",
-      "Gemini"
-    ],
-    ans: 3,
-    info: "Sprite\u2019y wygenerowaliśmy w Gemini (generowanie obrazów), a potem podłączyliśmy je do gry za pomocą promptu w Antigravity."
+  "de": {
+    "ui": {
+      "title": "Quiz - Wir vibe-coden einen Platformer (C#)",
+      "pill": "Coding Giants",
+      "h1": "Quiz: <span>Wir vibe-coden einen Platformer</span>",
+      "sub": "Teste, wie viel du dir aus der heutigen Lektion gemerkt hast! (C# + Raylib)",
+      "qNum": "Frage {n} von {total}",
+      "next": "Nächste Frage →",
+      "restart": "Erneut versuchen",
+      "hint": "Tastenkürzel: <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> wählen eine Antwort, <kbd>Enter</kbd> geht weiter",
+      "ok": "Bravo!",
+      "nok": "Diesmal nicht.",
+      "r90t": "Meisterhaft!",
+      "r90s": "Antigravity hat keine Geheimnisse mehr für dich!",
+      "r60t": "Gute Arbeit!",
+      "r60s": "Noch ein paar Iterationen und es ist perfekt.",
+      "r0t": "Wiederholen lohnt sich!",
+      "r0s": "Sieh dir die Lektionsunterlagen an und versuche es erneut."
+    },
+    "questions": [
+      {
+        "q": "Wie sieht der richtige Arbeitsablauf mit Antigravity in jedem Schritt der Lektion aus?",
+        "opts": [
+          "Testen → beschreiben → erzeugen → iterieren",
+          "Planen → Prompt schreiben → erzeugen → testen → verbessern → mit KI analysieren",
+          "Erzeugen → testen → kopieren → den Chatbot fragen",
+          "Den Chatbot fragen → beschreiben → erzeugen → testen"
+        ],
+        "info": "Der Kreislauf beginnt mit der Planung, was wir brauchen, und endet mit der Analyse des erzeugten Codes mit dem Chatbot – so verstehen die Schüler, was der Code macht."
+      },
+      {
+        "q": "Wozu erstellen wir vor dem Programmieren eine Regeldatei im Ordner .agents/rules/?",
+        "opts": [
+          "Weil Antigravity das Projekt ohne sie nicht starten kann",
+          "Weil Regeln die Dokumentation und die Kommentare im Code ersetzen",
+          "Weil eine Regel „kostenloser Kontext“ ist – der Agent liest sie automatisch, und man muss diese Informationen nicht in jedem Prompt wiederholen",
+          "Weil der C#-Compiler Regeln verlangt"
+        ],
+        "info": "Workspace Rules ist eine Markdown-Datei, die der Agent in jedem Gespräch automatisch liest. Dadurch muss man Architektur, Farbpalette und Konventionen nicht in jedem Prompt wiederholen."
+      },
+      {
+        "q": "Was bedeutet ein grünes Pixel (#00FF00) auf der Pixelkarte eines Levels?",
+        "opts": [
+          "Plattform / Boden",
+          "Startpunkt des Spielers",
+          "Gegenstand zum Einsammeln",
+          "Bewegliches Hindernis"
+        ],
+        "info": "Grün steht für eine Plattform oder den Boden – das Grundelement, auf dem der Spieler läuft und springt."
+      },
+      {
+        "q": "Was ist die Idee hinter einer Pixelkarte für ein Level?",
+        "opts": [
+          "Die Karte wird bei jedem Spielstart zufällig erzeugt",
+          "Die Karte beschreibt das Level mit Text in einer JSON-Datei",
+          "Die Karte ist ein großes Bild, das direkt als Spielhintergrund angezeigt wird",
+          "Jedes Pixel eines kleinen Bildes entspricht einer Kachel auf dem Bildschirm, und seine Farbe bestimmt die Art des Spielelements"
+        ],
+        "info": "Ein kleines PNG-Bild dient als „Rezept“ für das Level – das Programm liest die Farbe jedes Pixels und erzeugt das passende Spielelement an der richtigen Stelle."
+      },
+      {
+        "q": "Was sollten die Schüler tun, direkt nachdem Antigravity ein neues Codestück erzeugt hat?",
+        "opts": [
+          "Den Chatbot in Antigravity nutzen, um sich erklären zu lassen, wie der Code funktioniert",
+          "Sofort den nächsten Prompt schreiben",
+          "Den Code in eine separate Datei kopieren",
+          "Die Kommentare aus dem Code löschen"
+        ],
+        "info": "Das Gespräch mit dem Chatbot über den erzeugten Code ist ein entscheidender Lernmoment – so verstehen die Schüler, was der Code macht, statt ihn nur zu kopieren."
+      },
+      {
+        "q": "Warum kann der Prompt zum Laden von Levels aus Pixelkarten kurz sein?",
+        "opts": [
+          "Weil Raylib Pixelkarten automatisch erkennt",
+          "Weil der Agent die Farbpalette und die Architektur aus der Workspace-Regel kennt und man sie nicht wiederholen muss",
+          "Weil C# PNG-Dateien ohne zusätzlichen Code selbst einliest",
+          "Weil Pixelkarten ein Standardformat haben, das jedes KI-Werkzeug versteht"
+        ],
+        "info": "Dank der Workspace-Regel weiß der Agent, welche Farben welchen Elementen entsprechen und wie die Klassen aussehen sollen. Es genügt zu schreiben: „Lade das Level aus der PNG gemäß der Regel“."
+      },
+      {
+        "q": "Was bedeutet ein weißes Pixel (#FFFFFF) auf der Pixelkarte eines Levels?",
+        "opts": [
+          "Leere Luft",
+          "Plattform",
+          "Power-up",
+          "Ziel – Ende des Levels"
+        ],
+        "info": "Ein weißes Pixel ist das Ziel. Wer es erreicht, hat das Level geschafft, und das Spiel lädt das nächste."
+      },
+      {
+        "q": "Warum schlägt die Workspace-Regel vor, den Code in Klassen aufzuteilen (Game, Player, Level usw.)?",
+        "opts": [
+          "Weil Raylib eine solche Struktur verlangt",
+          "Weil Antigravity ohne Klassen keinen Code erzeugen kann",
+          "Damit der Code von Anfang an geordnet und leichter zu erweitern ist",
+          "Damit das Spiel schneller läuft"
+        ],
+        "info": "Kapselung sorgt dafür, dass jede Klasse für genau eine Sache zuständig ist. Wenn das Projekt wächst, lassen sich Fehler leichter finden und beheben oder neue Funktionen hinzufügen."
+      },
+      {
+        "q": "Warum ist es wichtig, die Physik (Schwerkraft, Kollisionen) im Prompt für Antigravity genau zu beschreiben?",
+        "opts": [
+          "Weil die KI die Details der Mechanik nicht errät und unvorhersehbares Verhalten erzeugen kann",
+          "Weil Raylib bei der Initialisierung genaue Zahlenwerte verlangt",
+          "Weil der Code sonst nicht kompiliert",
+          "Weil Antigravity vage Beschreibungen ignoriert und eine leere Datei zurückgibt"
+        ],
+        "info": "Je genauer wir das erwartete Verhalten beschreiben (z. B. dass der Spieler auf einer Plattform landet, statt seitlich daran hängen zu bleiben), desto besseren Code erzeugt die KI."
+      },
+      {
+        "q": "Warum ist die Pixelkarte eines Levels klein und nicht so groß wie der Spielbildschirm?",
+        "opts": [
+          "Weil große Bilder in Raylib nicht funktionieren",
+          "Weil sich eine kleine Karte leichter zeichnen und bearbeiten lässt und das Programm sie selbst auf den Bildschirm skaliert",
+          "Weil GetImageColor nur kleine Bilder unterstützt",
+          "Weil Antigravity keinen Code für große Karten erzeugen kann"
+        ],
+        "info": "Die Schüler können Levels sogar in Paint entwerfen – sie zeichnen ein kleines Bild aus farbigen Pixeln, und das Programm macht daraus automatisch ein Level in voller Größe."
+      },
+      {
+        "q": "Warum ist es wichtig, dass der Spieler AUF der Plattform landet und nicht seitlich darin hängen bleibt?",
+        "opts": [
+          "Weil sich das Spiel dann aufhängen würde",
+          "Weil der Spieler durch Wände laufen könnte",
+          "Weil es die freie Bewegung blockieren und das Spiel verderben würde",
+          "Weil Raylib keine seitlichen Kollisionen unterstützt"
+        ],
+        "info": "In einem Platformer muss der Spieler frei neben und über Plattformen springen können. Seitliches Hängenbleiben würde die Bewegung blockieren und die Spieler frustrieren."
+      },
+      {
+        "q": "Welches KI-Werkzeug haben wir verwendet, um die Grafiken (Sprites) für das Spiel zu erzeugen?",
+        "opts": [
+          "ChatGPT",
+          "Antigravity",
+          "DALL-E",
+          "Gemini"
+        ],
+        "info": "Wir haben die Sprites in Gemini erzeugt (Bildgenerierung) und sie dann mit einem Prompt in Antigravity ins Spiel eingebunden."
+      }
+    ]
   }
-];
+};
+var CORRECT = [1, 2, 0, 3, 0, 1, 3, 2, 0, 1, 2, 3];
+var LANGS = ['pl', 'en', 'es', 'de'];
+var TOTAL = CORRECT.length;
+var lang = 'pl';
+function T() { return I18N[lang].ui; }
+function QS() { return I18N[lang].questions; }
+function fmt(s, v) { return s.replace(/\{(\w+)\}/g, function(_, k) { return v[k]; }); }
 
 var LETTERS = ['A','B','C','D'];
-var cur = 0, score = 0, answered = false;
+var cur = 0, score = 0, answered = false, resultsShown = false;
+var chosen = new Array(TOTAL).fill(null);      // answer picked for every question
 
-function buildQuiz() {
+// keep = re-build in another language (active question and given answers are restored, no animations)
+function buildQuiz(keep) {
   var wrap = document.getElementById('quiz');
   wrap.innerHTML = '';
-  DATA.forEach(function(d, i) {
+  QS().forEach(function(d, i) {
     var card = document.createElement('div');
-    card.className = 'q-card' + (i === 0 ? ' active' : '');
+    card.className = 'q-card' + (i === cur ? ' active' : '') + (keep ? ' no-anim' : '');
     card.id = 'q' + i;
     card.innerHTML =
-      '<div class="q-num">Pytanie ' + (i+1) + ' z ' + DATA.length + '</div>' +
+      '<div class="q-num">' + fmt(T().qNum, { n: i + 1, total: TOTAL }) + '</div>' +
       '<div class="q-text">' + d.q + '</div>' +
       '<div class="opts">' + d.opts.map(function(o, j) {
         return '<div class="opt" data-idx="' + j + '" onclick="pick(' + i + ',' + j + ')">' +
@@ -493,36 +955,41 @@ function buildQuiz() {
       }).join('') + '</div>' +
       '<div class="feedback" id="fb' + i + '"></div>';
     wrap.appendChild(card);
+    if (keep && chosen[i] !== null) markAnswer(i, chosen[i], false);
   });
+}
+
+function markAnswer(qi, oi, withAnim) {
+  var d = QS()[qi];
+  var card = document.getElementById('q' + qi);
+  var opts = card.querySelectorAll('.opt');
+  opts.forEach(function(o) { o.classList.add('locked'); });
+  var fb = document.getElementById('fb' + qi);
+  var extra = withAnim ? '' : ' no-anim';
+  if (oi === CORRECT[qi]) {
+    opts[oi].classList.add('is-correct');
+    card.classList.add('answered-correct');
+    fb.className = 'feedback ok show' + extra;
+    fb.innerHTML = '<strong>' + T().ok + '</strong> ' + d.info;
+  } else {
+    opts[oi].classList.add('is-wrong');
+    opts[CORRECT[qi]].classList.add('reveal-correct');
+    card.classList.add('answered-wrong');
+    fb.className = 'feedback nok show' + extra;
+    fb.innerHTML = '<strong>' + T().nok + '</strong> ' + d.info;
+  }
 }
 
 function pick(qi, oi) {
   if (answered) return;
   answered = true;
-  var d = DATA[qi];
-  var card = document.getElementById('q' + qi);
-  var opts = card.querySelectorAll('.opt');
-  opts.forEach(function(o) { o.classList.add('locked'); });
-
-  var fb = document.getElementById('fb' + qi);
-
-  if (oi === d.ans) {
-    score++;
-    opts[oi].classList.add('is-correct');
-    card.classList.add('answered-correct');
-    fb.className = 'feedback ok show';
-    fb.innerHTML = '<strong>Brawo!</strong> ' + d.info;
-  } else {
-    opts[oi].classList.add('is-wrong');
-    opts[d.ans].classList.add('reveal-correct');
-    card.classList.add('answered-wrong');
-    fb.className = 'feedback nok show';
-    fb.innerHTML = '<strong>Nie tym razem.</strong> ' + d.info;
-  }
+  chosen[qi] = oi;
+  if (oi === CORRECT[qi]) score++;
+  markAnswer(qi, oi, true);
 
   updateProgress();
 
-  if (cur < DATA.length - 1) {
+  if (cur < TOTAL - 1) {
     document.getElementById('nextBtn').classList.add('show');
   } else {
     setTimeout(showResults, 600);
@@ -533,67 +1000,97 @@ function nextQ() {
   document.getElementById('q' + cur).classList.remove('active');
   cur++;
   answered = false;
-  document.getElementById('q' + cur).classList.add('active');
+  var c = document.getElementById('q' + cur);
+  c.classList.remove('no-anim');
+  c.classList.add('active');
   document.getElementById('nextBtn').classList.remove('show');
 }
 
 function updateProgress() {
-  var pct = ((cur + 1) / DATA.length) * 100;
+  var pct = ((cur + 1) / TOTAL) * 100;
   document.getElementById('bar').style.width = pct + '%';
-  document.getElementById('counter').textContent = (cur + 1) + ' / ' + DATA.length;
+  document.getElementById('counter').textContent = (cur + 1) + ' / ' + TOTAL;
+}
+
+function renderResults() {
+  var ui = T();
+  var pct = Math.round((score / TOTAL) * 100);
+  var t, s, e;
+  if (pct >= 90)      { e = '\u{1F3C6}'; t = ui.r90t; s = ui.r90s; }
+  else if (pct >= 60) { e = '\u{1F3AE}'; t = ui.r60t; s = ui.r60s; }
+  else                { e = '\u{1F504}'; t = ui.r0t;  s = ui.r0s; }
+  document.getElementById('resEmoji').textContent = e;
+  document.getElementById('resTitle').innerHTML = t + ' <span>' + score + '/' + TOTAL + '</span>';
+  document.getElementById('resSub').textContent = s;
 }
 
 function showResults() {
+  resultsShown = true;
   document.getElementById('quiz').style.display = 'none';
   document.getElementById('nextBtn').classList.remove('show');
   document.getElementById('kbdHint').style.display = 'none';
   document.getElementById('bar').style.width = '100%';
 
-  var pct = Math.round((score / DATA.length) * 100);
-  var res = document.getElementById('results');
-  res.classList.add('show');
-
+  var pct = Math.round((score / TOTAL) * 100);
+  document.getElementById('results').classList.add('show');
   document.getElementById('scoreText').textContent = pct + '%';
   var circ = 2 * Math.PI * 65;
   document.getElementById('ring').style.strokeDashoffset = circ - (circ * pct / 100);
-
-  if (pct >= 90) {
-    document.getElementById('resEmoji').textContent = '\u{1F3C6}';
-    document.getElementById('resTitle').innerHTML = 'Mistrzostwo! <span>' + score + '/' + DATA.length + '</span>';
-    document.getElementById('resSub').textContent = 'Antigravity nie ma przed tob\u0105 tajemnic!';
-  } else if (pct >= 60) {
-    document.getElementById('resEmoji').textContent = '\u{1F3AE}';
-    document.getElementById('resTitle').innerHTML = 'Dobra robota! <span>' + score + '/' + DATA.length + '</span>';
-    document.getElementById('resSub').textContent = 'Jeszcze kilka iteracji i b\u0119dzie perfekcyjnie.';
-  } else {
-    document.getElementById('resEmoji').textContent = '\u{1F504}';
-    document.getElementById('resTitle').innerHTML = 'Warto powt\u00f3rzy\u0107! <span>' + score + '/' + DATA.length + '</span>';
-    document.getElementById('resSub').textContent = 'Przejrzyj konspekt i spr\u00f3buj ponownie.';
-  }
+  renderResults();
 }
 
 function restart() {
-  cur = 0; score = 0; answered = false;
+  cur = 0; score = 0; answered = false; resultsShown = false;
+  chosen = new Array(TOTAL).fill(null);
   document.getElementById('results').classList.remove('show');
   document.getElementById('quiz').style.display = '';
   document.getElementById('kbdHint').style.display = '';
   document.getElementById('bar').style.width = '0%';
-  document.getElementById('counter').textContent = '0 / ' + DATA.length;
+  document.getElementById('counter').textContent = '0 / ' + TOTAL;
   document.getElementById('ring').style.strokeDashoffset = 408;
-  buildQuiz();
+  buildQuiz(false);
 }
 
 document.addEventListener('keydown', function(e) {
   var key = e.key.toLowerCase();
-  if (!answered && 'abcd'.indexOf(key) !== -1) {
+  if (!answered && !resultsShown && 'abcd'.indexOf(key) !== -1) {
     pick(cur, 'abcd'.indexOf(key));
   }
-  if (e.key === 'Enter' && answered && cur < DATA.length - 1) {
+  if (e.key === 'Enter' && answered && cur < TOTAL - 1) {
     nextQ();
   }
 });
 
-buildQuiz();
+// ---- language switching (keeps the current question, the given answers and the results) ----
+function setLang(l, persist, first) {
+  if (LANGS.indexOf(l) === -1) l = 'pl';
+  lang = l;
+  var ui = T();
+  document.documentElement.lang = l;
+  document.title = ui.title;
+  document.getElementById('tPill').textContent = ui.pill;
+  document.getElementById('tTitle').innerHTML = ui.h1;
+  document.getElementById('tSub').textContent = ui.sub;
+  document.getElementById('nextBtn').textContent = ui.next;
+  document.getElementById('tRestart').textContent = ui.restart;
+  document.getElementById('kbdHint').innerHTML = ui.hint;
+  document.querySelectorAll('.lang-btn').forEach(function(b) {
+    var on = b.dataset.lang === l;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if (persist) { try { localStorage.setItem('quizLang', l); } catch (err) { /* storage unavailable */ } }
+  buildQuiz(!first);
+  if (resultsShown) renderResults();
+}
+
+document.querySelectorAll('.lang-btn').forEach(function(b) {
+  b.addEventListener('click', function() { setLang(b.dataset.lang, true, false); });
+});
+
+var startLang = 'pl';
+try { var saved = localStorage.getItem('quizLang'); if (LANGS.indexOf(saved) !== -1) startLang = saved; } catch (err) { /* storage unavailable */ }
+setLang(startLang, false, true);
 updateProgress();
 </script>
 </body>
