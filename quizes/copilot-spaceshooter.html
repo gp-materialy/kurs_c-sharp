@@ -57,6 +57,17 @@
   .results .btn-restart{margin-top:1.5rem;font-family:'Space Mono',monospace;font-size:.82rem;font-weight:700;color:var(--cyan);background:transparent;border:1px solid var(--cyan);border-radius:999px;padding:.6rem 1.8rem;cursor:pointer;transition:background .2s,color .2s}
   .results .btn-restart:hover{background:var(--cyan);color:var(--bg)}
   @media(max-width:520px){.wrap{padding:1.5rem 1rem 3rem}.card{padding:1.25rem 1rem}header h1{font-size:1.4rem}}
+
+  /* --- language switcher --- */
+  .lang-switch{display:flex;justify-content:center;gap:4px;width:fit-content;margin:0 auto 1.75rem;padding:4px;
+    background:var(--surface);border:1px solid var(--border);border-radius:999px}
+  .lang-btn{font-family:'Space Mono',monospace;font-size:.75rem;font-weight:700;letter-spacing:.1em;min-width:44px;
+    padding:.4rem .75rem;border:none;border-radius:999px;background:transparent;color:var(--text-dim);cursor:pointer;
+    transition:background .2s,color .2s}
+  .lang-btn:hover:not(.active){background:var(--surface-hi);color:var(--text)}
+  .lang-btn.active{background:var(--cyan);color:var(--bg);cursor:default}
+  .lang-btn:focus-visible{outline:2px solid var(--magenta);outline-offset:2px}
+  .no-anim .explanation.show{animation:none}
 </style>
 </head>
 <body>
@@ -64,10 +75,17 @@
 <div class="stars" id="stars"></div>
 
 <div class="wrap">
+  <div class="lang-switch" role="group" aria-label="Język / Language / Idioma / Sprache">
+    <button type="button" class="lang-btn" data-lang="pl" lang="pl" title="Polski" aria-label="Polski">PL</button>
+    <button type="button" class="lang-btn" data-lang="en" lang="en" title="English" aria-label="English">EN</button>
+    <button type="button" class="lang-btn" data-lang="es" lang="es" title="Español" aria-label="Español">ES</button>
+    <button type="button" class="lang-btn" data-lang="de" lang="de" title="Deutsch" aria-label="Deutsch">DE</button>
+  </div>
+
   <header>
-    <div class="badge">Powtorka z lekcji · C#</div>
+    <div class="badge" id="tBadge">Powtorka z lekcji · C#</div>
     <h1>Copilot Chat &amp; Vibe Coding</h1>
-    <p>10 pytań o budowaniu Space Shootera z AI</p>
+    <p id="tSub">10 pytań o budowaniu Space Shootera z AI</p>
   </header>
 
   <div class="progress-wrap">
@@ -80,127 +98,500 @@
 
   <div class="results hidden" id="results">
     <div class="score" id="res-score"></div>
-    <div class="label">poprawnych odpowiedzi</div>
+    <div class="label" id="tResultsLabel">poprawnych odpowiedzi</div>
     <div class="verdict" id="res-verdict"></div>
-    <button class="btn-restart" onclick="restart()">Zagraj ponownie</button>
+    <button class="btn-restart" id="tRestart" onclick="restart()">Zagraj ponownie</button>
   </div>
 </div>
 
 <script>
-const DATA = [
-  {
-    q: "Czym różni się tryb Agent w Copilot Chat od zwykłego autouzupełniania?",
-    opts: [
-      "Agent działa wolniej, ale pisze lepszy kod",
-      "Agent sam tworzy i modyfikuje pliki w projekcie na podstawie opisu w języku naturalnym",
-      "Agent wymaga podania dokładnych nazw zmiennych, a autouzupełnianie nie",
-      "Nie ma żadnej różnicy - to to samo narzędzie"
-    ],
-    correct: 1,
-    explain: "Autouzupełnianie reaguje na kod, który piszemy i dopisuje fragmenty. Tryb Agent to pełna rozmowa - opisujemy co chcemy, a Copilot samodzielnie tworzy pliki, pisze kod i modyfikuje istniejące pliki w projekcie."
+const I18N = {
+  "pl": {
+    "ui": {
+      "title": "Quiz - Copilot Chat & Vibe Coding (C#)",
+      "badge": "Powtorka z lekcji · C#",
+      "sub": "10 pytań o budowaniu Space Shootera z AI",
+      "qNum": "Pytanie {n} z {total}",
+      "next": "Następne pytanie →",
+      "seeResult": "Zobacz wynik →",
+      "resultsLabel": "poprawnych odpowiedzi",
+      "restart": "Zagraj ponownie",
+      "v100": "🚀 Perfekcyjnie! Vibe coding nie ma przed Tobą tajemnic!",
+      "v80": "🎯 Świetny wynik! Masz solidne podstawy vibe codingu.",
+      "v60": "👍 Dobra robota! Warto powtórzyć kilka zagadnień.",
+      "v40": "💡 Niezły start - przejrzyj materiał z lekcji jeszcze raz.",
+      "v0": "📖 Warto wrócić do lekcji i powtórzyć kluczowe pojęcia!"
+    },
+    "questions": [
+      {
+        "q": "Czym różni się tryb Agent w Copilot Chat od zwykłego autouzupełniania?",
+        "opts": [
+          "Agent działa wolniej, ale pisze lepszy kod",
+          "Agent sam tworzy i modyfikuje pliki w projekcie na podstawie opisu w języku naturalnym",
+          "Agent wymaga podania dokładnych nazw zmiennych, a autouzupełnianie nie",
+          "Nie ma żadnej różnicy - to to samo narzędzie"
+        ],
+        "explain": "Autouzupełnianie reaguje na kod, który piszemy i dopisuje fragmenty. Tryb Agent to pełna rozmowa - opisujemy co chcemy, a Copilot samodzielnie tworzy pliki, pisze kod i modyfikuje istniejące pliki w projekcie."
+      },
+      {
+        "q": "Jaki jest pierwszy krok w każdym cyklu vibe codingu, ZANIM wpiszemy prompt?",
+        "opts": [
+          "Uruchomienie projektu komendą dotnet run",
+          "Zaplanowanie promptu - zastanowienie się, jakie szczegóły muszą się w nim znaleźć",
+          "Wklejenie kodu z poprzedniego kroku",
+          "Przełączenie Copilota na tryb Edit"
+        ],
+        "explain": "Zanim napiszemy prompt, planujemy: co dokładnie chcemy osiągnąć, jakie szczegóły są istotne (rozmiary, kolory, zachowania, ograniczenia). Im precyzyjniej zaplanujemy, tym lepszy będzie wygenerowany kod."
+      },
+      {
+        "q": "Dlaczego budujemy grę element po elemencie zamiast generować ją jednym promptem?",
+        "opts": [
+          "Bo Copilot Chat nie potrafi wygenerować dużego programu",
+          "Bo tak wymagają zasady lekcji i nic więcej",
+          "Podejście krok po kroku daje lepszą kontrolę, pozwala testować każdy element i rozumieć, co AI wygenerowało",
+          "Bo jeden prompt byłby za drogi"
+        ],
+        "explain": "Budowanie krok po kroku pozwala kontrolować każdy element z osobna. Po każdym kroku testujemy, poprawiamy i analizujemy kod z AI. Wiemy co robi każdy fragment, a w razie błędu łatwo go zlokalizować."
+      },
+      {
+        "q": "Co to jest Fix with Copilot i kiedy go używamy?",
+        "opts": [
+          "To osobna aplikacja do naprawiania błędów w kodzie",
+          "To opcja dostępna po kliknięciu żarówki przy czerwonej falce - AI automatycznie naprawia błąd kompilacji",
+          "To komenda terminala, którą wpisujemy po dotnet run",
+          "To tryb Copilota, który wyłącza autouzupełnianie"
+        ],
+        "explain": "Gdy w edytorze pojawi się czerwona falka (błąd kompilacji), klikamy żarówkę i wybieramy Fix with Copilot. AI analizuje błąd i proponuje naprawę. To szybki sposób na rozwiązanie problemów bez konieczności rozumienia komunikatu kompilatora."
+      },
+      {
+        "q": "Do czego służy Inline Chat (Ctrl+I)?",
+        "opts": [
+          "Do otwierania nowego okna czatu",
+          "Do zaznaczenia fragmentu kodu i opisania drobnej zmiany bez przełączania się do panelu czatu",
+          "Do automatycznego formatowania kodu",
+          "Do wysyłania kodu na GitHuba"
+        ],
+        "explain": "Inline Chat to skrót do szybkich, celowanych zmian. Zaznaczamy fragment kodu, naciskamy Ctrl+I i opisujemy poprawkę - np. \"zmień kolor na zielony\" albo \"zwiększ prędkość do 200\". Szybsze niż opisywanie kontekstu w głównym panelu czatu."
+      },
+      {
+        "q": "Po co od samego początku prosimy Copilot Chat o strukturę opartą na klasach?",
+        "opts": [
+          "Bez klas Raylib w ogóle nie działa",
+          "Klasy porządkują kod - każda odpowiada za jeden element gry, więc łatwiej dodawać nowe rzeczy bez psucia reszty",
+          "Klasy sprawiają, że program działa szybciej",
+          "Klasy są wymagane przez tryb Agent, inaczej nie wygeneruje kodu"
+        ],
+        "explain": "Klasy takie jak Player, Enemy, Bullet i Game dzielą kod na logiczne części. Bez nich Copilot wygeneruje proceduralny kod, który szybko zamieni się w bałagan trudny do rozbudowy. Klasy to jak przegródki w przyborniku."
+      },
+      {
+        "q": "Co powinniśmy zrobić, gdy dotnet run wyświetla błąd w terminalu?",
+        "opts": [
+          "Zamknąć VS Code i otworzyć ponownie",
+          "Zignorować błąd i pisać dalej",
+          "Kliknąć iskierkę Copilota obok komunikatu błędu - AI wyjaśni co poszło nie tak",
+          "Usunąć cały projekt i zacząć od nowa"
+        ],
+        "explain": "W terminalu VS Code obok komunikatu błędu pojawia się iskierka Copilota. Klik i AI tłumaczy co poszło nie tak i jak to naprawić. To uzupełnia cykl vibe codingu: prompt → Apply → uruchom → błąd → wyjaśnij → popraw."
+      },
+      {
+        "q": "Dlaczego usuwamy pociski i wrogów, którzy wylecieli poza ekran gry?",
+        "opts": [
+          "Żeby nie kolidowały z innymi obiektami poza ekranem",
+          "Żeby nie zajmowały pamięci - bez usuwania listy rosną bez końca i gra zwalnia",
+          "Pociski poza ekranem powodują błąd Raylib",
+          "To wymóg systemu operacyjnego"
+        ],
+        "explain": "Każdy pocisk i wróg to obiekt w pamięci. Gdybyśmy ich nie usuwali po opuszczeniu ekranu, listy rosłyby bez końca. Po pewnym czasie gra zacząłaby zauważalnie zwalniać."
+      },
+      {
+        "q": "Co robimy po tym, jak Copilot wygeneruje kod i zaakceptujemy zmiany?",
+        "opts": [
+          "Od razu piszemy kolejny prompt",
+          "Uruchamiamy grę (dotnet run), testujemy, a potem prosimy Copilot Chat o wyjaśnienie kodu",
+          "Kopiujemy kod do osobnego pliku na wszelki wypadek",
+          "Wysyłamy kod do trenera do sprawdzenia"
+        ],
+        "explain": "Po zaakceptowaniu zmian zawsze testujemy (dotnet run), sprawdzamy czy działa jak chcieliśmy, poprawiamy jeśli trzeba, a potem prosimy Copilot Chat o wyjaśnienie. Rozumienie wygenerowanego kodu to kluczowy nawyk vibe codingu."
+      },
+      {
+        "q": "Dlaczego na tej lekcji celowo nie dajemy AI żadnych wstępnych instrukcji ani startera?",
+        "opts": [
+          "Bo nie mamy czasu na ich przygotowanie",
+          "Bo Copilot nie obsługuje plików konfiguracyjnych",
+          "Żeby uczniowie sami uczyli się precyzyjnie opisywać, czego oczekują - to buduje nawyk świadomego promptowania",
+          "Bo starter spowalnia generowanie kodu"
+        ],
+        "explain": "Gdyby AI miało wstępne instrukcje, cicho naprawiałoby niedokładne prompty. Uczeń nigdy nie przeżyłby kontrastu między ogólnym a precyzyjnym opisem. Brak instrukcji uczy, że jakość promptu bezpośrednio wpływa na jakość kodu."
+      }
+    ]
   },
-  {
-    q: "Jaki jest pierwszy krok w każdym cyklu vibe codingu, ZANIM wpiszemy prompt?",
-    opts: [
-      "Uruchomienie projektu komendą dotnet run",
-      "Zaplanowanie promptu - zastanowienie się, jakie szczegóły muszą się w nim znaleźć",
-      "Wklejenie kodu z poprzedniego kroku",
-      "Przełączenie Copilota na tryb Edit"
-    ],
-    correct: 1,
-    explain: "Zanim napiszemy prompt, planujemy: co dokładnie chcemy osiągnąć, jakie szczegóły są istotne (rozmiary, kolory, zachowania, ograniczenia). Im precyzyjniej zaplanujemy, tym lepszy będzie wygenerowany kod."
+  "en": {
+    "ui": {
+      "title": "Quiz - Copilot Chat & Vibe Coding (C#)",
+      "badge": "Lesson review · C#",
+      "sub": "10 questions about building a Space Shooter with AI",
+      "qNum": "Question {n} of {total}",
+      "next": "Next question →",
+      "seeResult": "See the result →",
+      "resultsLabel": "correct answers",
+      "restart": "Play again",
+      "v100": "🚀 Perfect! Vibe coding holds no secrets for you!",
+      "v80": "🎯 Great score! You have a solid grasp of the vibe coding basics.",
+      "v60": "👍 Good job! It's worth reviewing a few topics.",
+      "v40": "💡 A decent start - go through the lesson material once more.",
+      "v0": "📖 It's worth going back to the lesson and reviewing the key concepts!"
+    },
+    "questions": [
+      {
+        "q": "How does Agent mode in Copilot Chat differ from ordinary autocomplete?",
+        "opts": [
+          "Agent works more slowly, but writes better code",
+          "Agent creates and modifies files in the project by itself, based on a description in natural language",
+          "Agent requires exact variable names, while autocomplete doesn't",
+          "There is no difference - it's the same tool"
+        ],
+        "explain": "Autocomplete reacts to the code we write and adds fragments. Agent mode is a full conversation - we describe what we want, and Copilot creates files, writes code and modifies existing files in the project on its own."
+      },
+      {
+        "q": "What is the first step in every vibe coding cycle, BEFORE we type the prompt?",
+        "opts": [
+          "Running the project with the dotnet run command",
+          "Planning the prompt - thinking about which details it must include",
+          "Pasting the code from the previous step",
+          "Switching Copilot to Edit mode"
+        ],
+        "explain": "Before we write a prompt, we plan: what exactly we want to achieve and which details matter (sizes, colors, behaviors, limits). The more precisely we plan, the better the generated code will be."
+      },
+      {
+        "q": "Why do we build the game element by element instead of generating it with one prompt?",
+        "opts": [
+          "Because Copilot Chat can't generate a big program",
+          "Because the lesson rules say so and nothing more",
+          "The step-by-step approach gives better control, lets us test each element and understand what the AI generated",
+          "Because one prompt would be too expensive"
+        ],
+        "explain": "Building step by step lets us control each element separately. After each step we test, fix and analyze the code with the AI. We know what each fragment does, and if there's an error, it's easy to locate."
+      },
+      {
+        "q": "What is Fix with Copilot and when do we use it?",
+        "opts": [
+          "It's a separate app for fixing errors in code",
+          "It's an option available after clicking the light bulb next to a red squiggle - the AI automatically fixes the compilation error",
+          "It's a terminal command we type after dotnet run",
+          "It's a Copilot mode that turns off autocomplete"
+        ],
+        "explain": "When a red squiggle (a compilation error) appears in the editor, we click the light bulb and choose Fix with Copilot. The AI analyzes the error and suggests a fix. It's a quick way to solve problems without having to understand the compiler message."
+      },
+      {
+        "q": "What is Inline Chat (Ctrl+I) used for?",
+        "opts": [
+          "To open a new chat window",
+          "To select a piece of code and describe a small change without switching to the chat panel",
+          "To format the code automatically",
+          "To send the code to GitHub"
+        ],
+        "explain": "Inline Chat is a shortcut for quick, targeted changes. We select a piece of code, press Ctrl+I and describe the fix - e.g. \"change the color to green\" or \"increase the speed to 200\". It's faster than describing the context in the main chat panel."
+      },
+      {
+        "q": "Why do we ask Copilot Chat for a class-based structure right from the start?",
+        "opts": [
+          "Without classes Raylib doesn't work at all",
+          "Classes organize the code - each one is responsible for one game element, so it's easier to add new things without breaking the rest",
+          "Classes make the program run faster",
+          "Classes are required by Agent mode, otherwise it won't generate code"
+        ],
+        "explain": "Classes such as Player, Enemy, Bullet and Game split the code into logical parts. Without them, Copilot will generate procedural code that quickly turns into a mess that's hard to extend. Classes are like compartments in a toolbox."
+      },
+      {
+        "q": "What should we do when dotnet run shows an error in the terminal?",
+        "opts": [
+          "Close VS Code and open it again",
+          "Ignore the error and keep writing",
+          "Click the Copilot sparkle next to the error message - the AI will explain what went wrong",
+          "Delete the whole project and start again"
+        ],
+        "explain": "In the VS Code terminal, a Copilot sparkle appears next to the error message. One click and the AI explains what went wrong and how to fix it. This completes the vibe coding cycle: prompt → Apply → run → error → explain → fix."
+      },
+      {
+        "q": "Why do we remove bullets and enemies that have flown off the game screen?",
+        "opts": [
+          "So that they don't collide with other objects off the screen",
+          "So that they don't take up memory - without removing them the lists grow endlessly and the game slows down",
+          "Bullets off the screen cause a Raylib error",
+          "It's a requirement of the operating system"
+        ],
+        "explain": "Every bullet and enemy is an object in memory. If we didn't remove them after they leave the screen, the lists would grow endlessly. After a while the game would start to slow down noticeably."
+      },
+      {
+        "q": "What do we do after Copilot generates the code and we accept the changes?",
+        "opts": [
+          "Immediately write the next prompt",
+          "Run the game (dotnet run), test it, and then ask Copilot Chat to explain the code",
+          "Copy the code into a separate file, just in case",
+          "Send the code to the teacher to check"
+        ],
+        "explain": "After accepting the changes, we always test (dotnet run), check whether it works the way we wanted, fix it if needed, and then ask Copilot Chat for an explanation. Understanding the generated code is a key vibe coding habit."
+      },
+      {
+        "q": "Why do we deliberately give the AI no initial instructions or starter in this lesson?",
+        "opts": [
+          "Because we don't have time to prepare them",
+          "Because Copilot doesn't support configuration files",
+          "So that students learn to describe precisely what they expect - this builds the habit of conscious prompting",
+          "Because a starter slows down code generation"
+        ],
+        "explain": "If the AI had initial instructions, it would quietly fix imprecise prompts. The student would never experience the contrast between a vague and a precise description. Having no instructions teaches that the quality of the prompt directly affects the quality of the code."
+      }
+    ]
   },
-  {
-    q: "Dlaczego budujemy grę element po elemencie zamiast generować ją jednym promptem?",
-    opts: [
-      "Bo Copilot Chat nie potrafi wygenerować dużego programu",
-      "Bo tak wymagają zasady lekcji i nic więcej",
-      "Podejście krok po kroku daje lepszą kontrolę, pozwala testować każdy element i rozumieć, co AI wygenerowało",
-      "Bo jeden prompt byłby za drogi"
-    ],
-    correct: 2,
-    explain: "Budowanie krok po kroku pozwala kontrolować każdy element z osobna. Po każdym kroku testujemy, poprawiamy i analizujemy kod z AI. Wiemy co robi każdy fragment, a w razie błędu łatwo go zlokalizować."
+  "es": {
+    "ui": {
+      "title": "Quiz - Copilot Chat & Vibe Coding (C#)",
+      "badge": "Repaso de la lección · C#",
+      "sub": "10 preguntas sobre cómo construir un Space Shooter con IA",
+      "qNum": "Pregunta {n} de {total}",
+      "next": "Siguiente pregunta →",
+      "seeResult": "Ver el resultado →",
+      "resultsLabel": "respuestas correctas",
+      "restart": "Jugar de nuevo",
+      "v100": "🚀 ¡Perfecto! ¡El vibe coding no tiene secretos para ti!",
+      "v80": "🎯 ¡Muy buen resultado! Tienes una base sólida de vibe coding.",
+      "v60": "👍 ¡Buen trabajo! Conviene repasar algunos temas.",
+      "v40": "💡 Buen comienzo - repasa otra vez el material de la lección.",
+      "v0": "📖 ¡Conviene volver a la lección y repasar los conceptos clave!"
+    },
+    "questions": [
+      {
+        "q": "¿En qué se diferencia el modo Agent de Copilot Chat del autocompletado normal?",
+        "opts": [
+          "Agent funciona más lento, pero escribe mejor código",
+          "Agent crea y modifica por sí solo los archivos del proyecto a partir de una descripción en lenguaje natural",
+          "Agent exige nombres exactos de variables, y el autocompletado no",
+          "No hay ninguna diferencia - es la misma herramienta"
+        ],
+        "explain": "El autocompletado reacciona al código que escribimos y añade fragmentos. El modo Agent es una conversación completa - describimos lo que queremos y Copilot crea archivos, escribe código y modifica por sí solo los archivos existentes del proyecto."
+      },
+      {
+        "q": "¿Cuál es el primer paso de cada ciclo de vibe coding, ANTES de escribir el prompt?",
+        "opts": [
+          "Ejecutar el proyecto con el comando dotnet run",
+          "Planificar el prompt - pensar qué detalles tiene que incluir",
+          "Pegar el código del paso anterior",
+          "Cambiar Copilot al modo Edit"
+        ],
+        "explain": "Antes de escribir un prompt, planificamos: qué queremos conseguir exactamente y qué detalles son importantes (tamaños, colores, comportamientos, limitaciones). Cuanto más precisa sea la planificación, mejor será el código generado."
+      },
+      {
+        "q": "¿Por qué construimos el juego elemento a elemento en lugar de generarlo con un solo prompt?",
+        "opts": [
+          "Porque Copilot Chat no es capaz de generar un programa grande",
+          "Porque lo exigen las reglas de la lección y nada más",
+          "El enfoque paso a paso da más control, permite probar cada elemento y entender lo que ha generado la IA",
+          "Porque un solo prompt sería demasiado caro"
+        ],
+        "explain": "Construir paso a paso permite controlar cada elemento por separado. Después de cada paso probamos, corregimos y analizamos el código con la IA. Sabemos lo que hace cada fragmento y, si hay un error, es fácil localizarlo."
+      },
+      {
+        "q": "¿Qué es Fix with Copilot y cuándo lo usamos?",
+        "opts": [
+          "Es una aplicación aparte para corregir errores en el código",
+          "Es una opción disponible al hacer clic en la bombilla junto al subrayado rojo - la IA corrige automáticamente el error de compilación",
+          "Es un comando de terminal que escribimos después de dotnet run",
+          "Es un modo de Copilot que desactiva el autocompletado"
+        ],
+        "explain": "Cuando en el editor aparece un subrayado rojo ondulado (un error de compilación), hacemos clic en la bombilla y elegimos Fix with Copilot. La IA analiza el error y propone una corrección. Es una forma rápida de resolver problemas sin tener que entender el mensaje del compilador."
+      },
+      {
+        "q": "¿Para qué sirve Inline Chat (Ctrl+I)?",
+        "opts": [
+          "Para abrir una nueva ventana de chat",
+          "Para seleccionar un fragmento de código y describir un pequeño cambio sin pasar al panel del chat",
+          "Para dar formato al código automáticamente",
+          "Para enviar el código a GitHub"
+        ],
+        "explain": "Inline Chat es un atajo para cambios rápidos y concretos. Seleccionamos un fragmento de código, pulsamos Ctrl+I y describimos la corrección - p. ej. \"cambia el color a verde\" o \"aumenta la velocidad a 200\". Es más rápido que describir el contexto en el panel principal del chat."
+      },
+      {
+        "q": "¿Para qué le pedimos desde el principio a Copilot Chat una estructura basada en clases?",
+        "opts": [
+          "Sin clases Raylib no funciona en absoluto",
+          "Las clases ordenan el código - cada una se encarga de un elemento del juego, así que es más fácil añadir cosas nuevas sin estropear el resto",
+          "Las clases hacen que el programa funcione más rápido",
+          "El modo Agent exige clases; si no, no genera código"
+        ],
+        "explain": "Clases como Player, Enemy, Bullet y Game dividen el código en partes lógicas. Sin ellas, Copilot generará código procedural que enseguida se convertirá en un caos difícil de ampliar. Las clases son como los compartimentos de una caja de herramientas."
+      },
+      {
+        "q": "¿Qué debemos hacer cuando dotnet run muestra un error en la terminal?",
+        "opts": [
+          "Cerrar VS Code y volver a abrirlo",
+          "Ignorar el error y seguir escribiendo",
+          "Hacer clic en la chispa de Copilot junto al mensaje de error - la IA explicará qué ha fallado",
+          "Borrar todo el proyecto y empezar de nuevo"
+        ],
+        "explain": "En la terminal de VS Code aparece una chispa de Copilot junto al mensaje de error. Un clic y la IA explica qué ha fallado y cómo arreglarlo. Esto completa el ciclo del vibe coding: prompt → Apply → ejecutar → error → explicar → corregir."
+      },
+      {
+        "q": "¿Por qué eliminamos las balas y los enemigos que han salido de la pantalla del juego?",
+        "opts": [
+          "Para que no choquen con otros objetos fuera de la pantalla",
+          "Para que no ocupen memoria - si no se eliminan, las listas crecen sin fin y el juego se ralentiza",
+          "Las balas fuera de la pantalla provocan un error de Raylib",
+          "Es un requisito del sistema operativo"
+        ],
+        "explain": "Cada bala y cada enemigo es un objeto en memoria. Si no los elimináramos al salir de la pantalla, las listas crecerían sin fin. Al cabo de un tiempo el juego empezaría a ir notablemente más lento."
+      },
+      {
+        "q": "¿Qué hacemos después de que Copilot genere el código y aceptemos los cambios?",
+        "opts": [
+          "Escribimos enseguida el siguiente prompt",
+          "Ejecutamos el juego (dotnet run), lo probamos y después le pedimos a Copilot Chat que explique el código",
+          "Copiamos el código a un archivo aparte por si acaso",
+          "Enviamos el código al profesor para que lo revise"
+        ],
+        "explain": "Después de aceptar los cambios, siempre probamos (dotnet run), comprobamos si funciona como queríamos, corregimos si hace falta y después le pedimos a Copilot Chat una explicación. Entender el código generado es un hábito clave del vibe coding."
+      },
+      {
+        "q": "¿Por qué en esta lección no damos a propósito a la IA ninguna instrucción inicial ni proyecto de partida?",
+        "opts": [
+          "Porque no tenemos tiempo de prepararlos",
+          "Porque Copilot no admite archivos de configuración",
+          "Para que los alumnos aprendan a describir con precisión lo que esperan - esto crea el hábito de escribir prompts de forma consciente",
+          "Porque el proyecto de partida ralentiza la generación de código"
+        ],
+        "explain": "Si la IA tuviera instrucciones iniciales, corregiría en silencio los prompts imprecisos. El alumno nunca viviría el contraste entre una descripción general y una precisa. No tener instrucciones enseña que la calidad del prompt influye directamente en la calidad del código."
+      }
+    ]
   },
-  {
-    q: "Co to jest Fix with Copilot i kiedy go używamy?",
-    opts: [
-      "To osobna aplikacja do naprawiania błędów w kodzie",
-      "To opcja dostępna po kliknięciu żarówki przy czerwonej falce - AI automatycznie naprawia błąd kompilacji",
-      "To komenda terminala, którą wpisujemy po dotnet run",
-      "To tryb Copilota, który wyłącza autouzupełnianie"
-    ],
-    correct: 1,
-    explain: "Gdy w edytorze pojawi się czerwona falka (błąd kompilacji), klikamy żarówkę i wybieramy Fix with Copilot. AI analizuje błąd i proponuje naprawę. To szybki sposób na rozwiązanie problemów bez konieczności rozumienia komunikatu kompilatora."
-  },
-  {
-    q: "Do czego służy Inline Chat (Ctrl+I)?",
-    opts: [
-      "Do otwierania nowego okna czatu",
-      "Do zaznaczenia fragmentu kodu i opisania drobnej zmiany bez przełączania się do panelu czatu",
-      "Do automatycznego formatowania kodu",
-      "Do wysyłania kodu na GitHuba"
-    ],
-    correct: 1,
-    explain: "Inline Chat to skrót do szybkich, celowanych zmian. Zaznaczamy fragment kodu, naciskamy Ctrl+I i opisujemy poprawkę - np. \"zmień kolor na zielony\" albo \"zwiększ prędkość do 200\". Szybsze niż opisywanie kontekstu w głównym panelu czatu."
-  },
-  {
-    q: "Po co od samego początku prosimy Copilot Chat o strukturę opartą na klasach?",
-    opts: [
-      "Bez klas Raylib w ogóle nie działa",
-      "Klasy porządkują kod - każda odpowiada za jeden element gry, więc łatwiej dodawać nowe rzeczy bez psucia reszty",
-      "Klasy sprawiają, że program działa szybciej",
-      "Klasy są wymagane przez tryb Agent, inaczej nie wygeneruje kodu"
-    ],
-    correct: 1,
-    explain: "Klasy takie jak Player, Enemy, Bullet i Game dzielą kod na logiczne części. Bez nich Copilot wygeneruje proceduralny kod, który szybko zamieni się w bałagan trudny do rozbudowy. Klasy to jak przegródki w przyborniku."
-  },
-  {
-    q: "Co powinniśmy zrobić, gdy dotnet run wyświetla błąd w terminalu?",
-    opts: [
-      "Zamknąć VS Code i otworzyć ponownie",
-      "Zignorować błąd i pisać dalej",
-      "Kliknąć iskierkę Copilota obok komunikatu błędu - AI wyjaśni co poszło nie tak",
-      "Usunąć cały projekt i zacząć od nowa"
-    ],
-    correct: 2,
-    explain: "W terminalu VS Code obok komunikatu błędu pojawia się iskierka Copilota. Klik i AI tłumaczy co poszło nie tak i jak to naprawić. To uzupełnia cykl vibe codingu: prompt → Apply → uruchom → błąd → wyjaśnij → popraw."
-  },
-  {
-    q: "Dlaczego usuwamy pociski i wrogów, którzy wylecieli poza ekran gry?",
-    opts: [
-      "Żeby nie kolidowały z innymi obiektami poza ekranem",
-      "Żeby nie zajmowały pamięci - bez usuwania listy rosną bez końca i gra zwalnia",
-      "Pociski poza ekranem powodują błąd Raylib",
-      "To wymóg systemu operacyjnego"
-    ],
-    correct: 1,
-    explain: "Każdy pocisk i wróg to obiekt w pamięci. Gdybyśmy ich nie usuwali po opuszczeniu ekranu, listy rosłyby bez końca. Po pewnym czasie gra zacząłaby zauważalnie zwalniać."
-  },
-  {
-    q: "Co robimy po tym, jak Copilot wygeneruje kod i zaakceptujemy zmiany?",
-    opts: [
-      "Od razu piszemy kolejny prompt",
-      "Uruchamiamy grę (dotnet run), testujemy, a potem prosimy Copilot Chat o wyjaśnienie kodu",
-      "Kopiujemy kod do osobnego pliku na wszelki wypadek",
-      "Wysyłamy kod do trenera do sprawdzenia"
-    ],
-    correct: 1,
-    explain: "Po zaakceptowaniu zmian zawsze testujemy (dotnet run), sprawdzamy czy działa jak chcieliśmy, poprawiamy jeśli trzeba, a potem prosimy Copilot Chat o wyjaśnienie. Rozumienie wygenerowanego kodu to kluczowy nawyk vibe codingu."
-  },
-  {
-    q: "Dlaczego na tej lekcji celowo nie dajemy AI żadnych wstępnych instrukcji ani startera?",
-    opts: [
-      "Bo nie mamy czasu na ich przygotowanie",
-      "Bo Copilot nie obsługuje plików konfiguracyjnych",
-      "Żeby uczniowie sami uczyli się precyzyjnie opisywać, czego oczekują - to buduje nawyk świadomego promptowania",
-      "Bo starter spowalnia generowanie kodu"
-    ],
-    correct: 2,
-    explain: "Gdyby AI miało wstępne instrukcje, cicho naprawiałoby niedokładne prompty. Uczeń nigdy nie przeżyłby kontrastu między ogólnym a precyzyjnym opisem. Brak instrukcji uczy, że jakość promptu bezpośrednio wpływa na jakość kodu."
+  "de": {
+    "ui": {
+      "title": "Quiz - Copilot Chat & Vibe Coding (C#)",
+      "badge": "Wiederholung der Lektion · C#",
+      "sub": "10 Fragen zum Bau eines Space Shooters mit KI",
+      "qNum": "Frage {n} von {total}",
+      "next": "Nächste Frage →",
+      "seeResult": "Ergebnis ansehen →",
+      "resultsLabel": "richtige Antworten",
+      "restart": "Nochmal spielen",
+      "v100": "🚀 Perfekt! Vibe Coding hat keine Geheimnisse mehr für dich!",
+      "v80": "🎯 Tolles Ergebnis! Du hast solide Grundlagen im Vibe Coding.",
+      "v60": "👍 Gute Arbeit! Es lohnt sich, ein paar Themen zu wiederholen.",
+      "v40": "💡 Ein guter Anfang - sieh dir den Stoff der Lektion noch einmal an.",
+      "v0": "📖 Es lohnt sich, zur Lektion zurückzukehren und die wichtigsten Begriffe zu wiederholen!"
+    },
+    "questions": [
+      {
+        "q": "Worin unterscheidet sich der Agent-Modus in Copilot Chat von der normalen Autovervollständigung?",
+        "opts": [
+          "Agent arbeitet langsamer, schreibt aber besseren Code",
+          "Agent erstellt und ändert selbstständig Dateien im Projekt auf Grundlage einer Beschreibung in natürlicher Sprache",
+          "Agent verlangt genaue Variablennamen, die Autovervollständigung nicht",
+          "Es gibt keinen Unterschied - es ist dasselbe Werkzeug"
+        ],
+        "explain": "Die Autovervollständigung reagiert auf den Code, den wir schreiben, und ergänzt Fragmente. Der Agent-Modus ist ein vollständiges Gespräch - wir beschreiben, was wir wollen, und Copilot erstellt selbstständig Dateien, schreibt Code und ändert bestehende Dateien im Projekt."
+      },
+      {
+        "q": "Was ist der erste Schritt in jedem Vibe-Coding-Kreislauf, BEVOR wir den Prompt eingeben?",
+        "opts": [
+          "Das Projekt mit dem Befehl dotnet run starten",
+          "Den Prompt planen - überlegen, welche Details er enthalten muss",
+          "Den Code aus dem vorherigen Schritt einfügen",
+          "Copilot in den Edit-Modus schalten"
+        ],
+        "explain": "Bevor wir einen Prompt schreiben, planen wir: Was genau wollen wir erreichen und welche Details sind wichtig (Größen, Farben, Verhalten, Einschränkungen)? Je genauer wir planen, desto besser wird der erzeugte Code."
+      },
+      {
+        "q": "Warum bauen wir das Spiel Element für Element, statt es mit einem einzigen Prompt zu erzeugen?",
+        "opts": [
+          "Copilot Chat kann kein großes Programm erzeugen",
+          "Weil es die Regeln der Lektion so verlangen, sonst nichts",
+          "Das schrittweise Vorgehen gibt mehr Kontrolle, erlaubt es, jedes Element zu testen, und hilft zu verstehen, was die KI erzeugt hat",
+          "Weil ein einziger Prompt zu teuer wäre"
+        ],
+        "explain": "Schrittweises Bauen erlaubt es, jedes Element einzeln zu kontrollieren. Nach jedem Schritt testen, verbessern und analysieren wir den Code mit der KI. Wir wissen, was jedes Fragment macht, und finden einen Fehler im Ernstfall leicht."
+      },
+      {
+        "q": "Was ist Fix with Copilot und wann verwenden wir es?",
+        "opts": [
+          "Es ist eine eigene App zum Beheben von Fehlern im Code",
+          "Es ist eine Option, die nach einem Klick auf die Glühbirne neben einer roten Wellenlinie erscheint - die KI behebt den Kompilierfehler automatisch",
+          "Es ist ein Terminalbefehl, den wir nach dotnet run eingeben",
+          "Es ist ein Copilot-Modus, der die Autovervollständigung ausschaltet"
+        ],
+        "explain": "Wenn im Editor eine rote Wellenlinie (ein Kompilierfehler) erscheint, klicken wir auf die Glühbirne und wählen Fix with Copilot. Die KI analysiert den Fehler und schlägt eine Korrektur vor. So lassen sich Probleme schnell lösen, ohne die Meldung des Compilers verstehen zu müssen."
+      },
+      {
+        "q": "Wozu dient Inline Chat (Strg+I)?",
+        "opts": [
+          "Zum Öffnen eines neuen Chatfensters",
+          "Um ein Codestück zu markieren und eine kleine Änderung zu beschreiben, ohne zum Chat-Bereich zu wechseln",
+          "Zum automatischen Formatieren des Codes",
+          "Zum Senden des Codes an GitHub"
+        ],
+        "explain": "Inline Chat ist eine Abkürzung für schnelle, gezielte Änderungen. Wir markieren ein Codestück, drücken Strg+I und beschreiben die Korrektur - z. B. \"ändere die Farbe auf Grün\" oder \"erhöhe die Geschwindigkeit auf 200\". Das geht schneller, als den Kontext im Haupt-Chatbereich zu beschreiben."
+      },
+      {
+        "q": "Warum bitten wir Copilot Chat von Anfang an um eine klassenbasierte Struktur?",
+        "opts": [
+          "Ohne Klassen funktioniert Raylib überhaupt nicht",
+          "Klassen ordnen den Code - jede ist für ein Spielelement zuständig, daher lassen sich neue Dinge leichter hinzufügen, ohne den Rest kaputtzumachen",
+          "Klassen sorgen dafür, dass das Programm schneller läuft",
+          "Der Agent-Modus verlangt Klassen, sonst erzeugt er keinen Code"
+        ],
+        "explain": "Klassen wie Player, Enemy, Bullet und Game teilen den Code in logische Teile. Ohne sie erzeugt Copilot prozeduralen Code, der schnell zu einem Durcheinander wird, das sich schwer erweitern lässt. Klassen sind wie die Fächer in einem Werkzeugkasten."
+      },
+      {
+        "q": "Was sollten wir tun, wenn dotnet run im Terminal einen Fehler anzeigt?",
+        "opts": [
+          "VS Code schließen und erneut öffnen",
+          "Den Fehler ignorieren und weiterschreiben",
+          "Auf den Copilot-Funken neben der Fehlermeldung klicken - die KI erklärt, was schiefgelaufen ist",
+          "Das ganze Projekt löschen und von vorn anfangen"
+        ],
+        "explain": "Im Terminal von VS Code erscheint neben der Fehlermeldung ein Copilot-Funke. Ein Klick, und die KI erklärt, was schiefgelaufen ist und wie man es behebt. Das vervollständigt den Vibe-Coding-Kreislauf: Prompt → Apply → starten → Fehler → erklären → verbessern."
+      },
+      {
+        "q": "Warum entfernen wir Geschosse und Gegner, die den Spielbildschirm verlassen haben?",
+        "opts": [
+          "Damit sie außerhalb des Bildschirms nicht mit anderen Objekten kollidieren",
+          "Damit sie keinen Speicher belegen - ohne Entfernen wachsen die Listen endlos und das Spiel wird langsamer",
+          "Geschosse außerhalb des Bildschirms verursachen einen Raylib-Fehler",
+          "Das verlangt das Betriebssystem"
+        ],
+        "explain": "Jedes Geschoss und jeder Gegner ist ein Objekt im Speicher. Würden wir sie nach dem Verlassen des Bildschirms nicht entfernen, würden die Listen endlos wachsen. Nach einer Weile würde das Spiel spürbar langsamer werden."
+      },
+      {
+        "q": "Was tun wir, nachdem Copilot den Code erzeugt hat und wir die Änderungen übernommen haben?",
+        "opts": [
+          "Sofort den nächsten Prompt schreiben",
+          "Das Spiel starten (dotnet run), testen und dann Copilot Chat bitten, den Code zu erklären",
+          "Den Code sicherheitshalber in eine separate Datei kopieren",
+          "Den Code an den Trainer zur Kontrolle schicken"
+        ],
+        "explain": "Nach dem Übernehmen der Änderungen testen wir immer (dotnet run), prüfen, ob alles wie gewünscht funktioniert, verbessern bei Bedarf und bitten dann Copilot Chat um eine Erklärung. Den erzeugten Code zu verstehen, ist eine zentrale Vibe-Coding-Gewohnheit."
+      },
+      {
+        "q": "Warum geben wir der KI in dieser Lektion bewusst keine Vorab-Anweisungen und kein Starterprojekt?",
+        "opts": [
+          "Weil wir keine Zeit haben, sie vorzubereiten",
+          "Weil Copilot keine Konfigurationsdateien unterstützt",
+          "Damit die Schüler lernen, genau zu beschreiben, was sie erwarten - das baut die Gewohnheit bewussten Promptens auf",
+          "Weil ein Starterprojekt die Codeerzeugung verlangsamt"
+        ],
+        "explain": "Hätte die KI Vorab-Anweisungen, würde sie ungenaue Prompts stillschweigend ausbessern. Die Schüler würden nie den Unterschied zwischen einer allgemeinen und einer genauen Beschreibung erleben. Ohne Anweisungen lernen sie, dass die Qualität des Prompts direkt die Qualität des Codes bestimmt."
+      }
+    ]
   }
-];
+};
+const CORRECT = [1, 1, 2, 1, 1, 1, 2, 1, 1, 2];
+const LANGS = ['pl', 'en', 'es', 'de'];
+const TOTAL = CORRECT.length;
+let lang = 'pl';
+const T = () => I18N[lang].ui;
+const QS = () => I18N[lang].questions;
+const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
 
-let current = 0, score = 0, answered = false;
+let current = 0, score = 0, answered = false, picked = null, resultsShown = false;
 
 function init() {
   const sf = document.getElementById('stars');
@@ -211,16 +602,19 @@ function init() {
     s.style.cssText = `width:${size}px;height:${size}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${2+Math.random()*4}s;animation-delay:${Math.random()*3}s`;
     sf.appendChild(s);
   }
-  renderQuestion();
+  let startLang = 'pl';
+  try { const saved = localStorage.getItem('quizLang'); if (LANGS.includes(saved)) startLang = saved; } catch (e) { /* storage unavailable */ }
+  setLang(startLang, false);
 }
 
-function renderQuestion() {
+// keepState = re-render the same question in another language (answer, explanation and button stay)
+function renderQuestion(keepState) {
   const c = document.getElementById('quiz-container');
-  const d = DATA[current];
+  const d = QS()[current];
   const letters = ['A','B','C','D'];
   c.innerHTML = `
-    <div class="card" id="qcard">
-      <div class="q-num">Pytanie ${current+1} z ${DATA.length}</div>
+    <div class="card${keepState ? ' no-anim' : ''}" id="qcard">
+      <div class="q-num">${fmt(T().qNum, { n: current + 1, total: TOTAL })}</div>
       <div class="q-text">${d.q}</div>
       <div class="options">
         ${d.opts.map((o,i) => `
@@ -231,61 +625,98 @@ function renderQuestion() {
       </div>
       <div class="explanation" id="expl">${d.explain}</div>
     </div>`;
-  answered = false;
-  document.getElementById('btn-next').classList.remove('show');
+  if (!keepState) {
+    answered = false; picked = null;
+    document.getElementById('btn-next').classList.remove('show');
+  } else if (answered) {
+    markAnswer(picked);
+  }
   updateProgress();
+}
+
+function markAnswer(idx) {
+  const correct = CORRECT[current];
+  const opts = document.querySelectorAll('.opt');
+  opts.forEach(o => o.classList.add('locked'));
+  if (idx === correct) opts[idx].classList.add('correct');
+  else { opts[idx].classList.add('wrong'); opts[correct].classList.add('correct'); }
+  document.getElementById('expl').classList.add('show');
+  const btn = document.getElementById('btn-next');
+  btn.textContent = current < TOTAL - 1 ? T().next : T().seeResult;
+  btn.classList.add('show');
 }
 
 function pick(el, idx) {
   if (answered) return;
   answered = true;
-  const correct = DATA[current].correct;
-  const opts = document.querySelectorAll('.opt');
-  opts.forEach(o => o.classList.add('locked'));
-  if (idx === correct) { el.classList.add('correct'); score++; }
-  else { el.classList.add('wrong'); opts[correct].classList.add('correct'); }
-  document.getElementById('expl').classList.add('show');
-  const btn = document.getElementById('btn-next');
-  btn.textContent = current < DATA.length - 1 ? 'Następne pytanie →' : 'Zobacz wynik →';
-  btn.classList.add('show');
+  picked = idx;
+  if (idx === CORRECT[current]) score++;
+  markAnswer(idx);
   updateProgress();
 }
 
 document.getElementById('btn-next').addEventListener('click', () => {
   current++;
-  if (current < DATA.length) renderQuestion();
+  if (current < TOTAL) renderQuestion(false);
   else showResults();
 });
 
 function updateProgress() {
-  const done = answered ? current + 1 : current;
-  document.getElementById('prog-label').textContent = `${done} / ${DATA.length}`;
-  document.getElementById('prog-fill').style.width = `${(done/DATA.length)*100}%`;
+  const done = resultsShown ? TOTAL : (answered ? current + 1 : current);
+  document.getElementById('prog-label').textContent = `${done} / ${TOTAL}`;
+  document.getElementById('prog-fill').style.width = `${(done/TOTAL)*100}%`;
 }
 
-function showResults() {
-  document.getElementById('quiz-container').innerHTML = '';
-  document.getElementById('btn-next').classList.remove('show');
-  document.getElementById('prog-fill').style.width = '100%';
-  document.getElementById('prog-label').textContent = `${DATA.length} / ${DATA.length}`;
-  const r = document.getElementById('results');
-  r.classList.remove('hidden');
-  document.getElementById('res-score').textContent = `${score} / ${DATA.length}`;
-  const pct = score / DATA.length;
+function renderResults() {
+  const ui = T();
+  document.getElementById('res-score').textContent = `${score} / ${TOTAL}`;
+  const pct = score / TOTAL;
   let v = '';
-  if (pct === 1) v = '🚀 Perfekcyjnie! Vibe coding nie ma przed Tobą tajemnic!';
-  else if (pct >= 0.8) v = '🎯 Świetny wynik! Masz solidne podstawy vibe codingu.';
-  else if (pct >= 0.6) v = '👍 Dobra robota! Warto powtórzyć kilka zagadnień.';
-  else if (pct >= 0.4) v = '💡 Niezły start - przejrzyj materiał z lekcji jeszcze raz.';
-  else v = '📖 Warto wrócić do lekcji i powtórzyć kluczowe pojęcia!';
+  if (pct === 1) v = ui.v100;
+  else if (pct >= 0.8) v = ui.v80;
+  else if (pct >= 0.6) v = ui.v60;
+  else if (pct >= 0.4) v = ui.v40;
+  else v = ui.v0;
   document.getElementById('res-verdict').textContent = v;
 }
 
-function restart() {
-  current = 0; score = 0;
-  document.getElementById('results').classList.add('hidden');
-  renderQuestion();
+function showResults() {
+  resultsShown = true;
+  document.getElementById('quiz-container').innerHTML = '';
+  document.getElementById('btn-next').classList.remove('show');
+  updateProgress();
+  document.getElementById('results').classList.remove('hidden');
+  renderResults();
 }
+
+function restart() {
+  current = 0; score = 0; resultsShown = false;
+  document.getElementById('results').classList.add('hidden');
+  renderQuestion(false);
+}
+
+// ---- language switching ----
+function setLang(l, persist = true) {
+  if (!LANGS.includes(l)) l = 'pl';
+  lang = l;
+  const ui = T();
+  document.documentElement.lang = l;
+  document.title = ui.title;
+  document.getElementById('tBadge').textContent = ui.badge;
+  document.getElementById('tSub').textContent = ui.sub;
+  document.getElementById('tResultsLabel').textContent = ui.resultsLabel;
+  document.getElementById('tRestart').textContent = ui.restart;
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    const on = b.dataset.lang === l;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if (persist) { try { localStorage.setItem('quizLang', l); } catch (e) { /* storage unavailable */ } }
+  if (resultsShown) renderResults();
+  else renderQuestion(true);
+}
+
+document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 
 init();
 </script>
